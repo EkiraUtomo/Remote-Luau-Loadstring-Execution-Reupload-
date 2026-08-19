@@ -1,0 +1,4 @@
+{
+  "version": "3.7.0",
+  "notes": "Receivers now register by name. Player 1 can see who is online and send to a specific person. Website also has a built-in script sender with receiver targeting."
+}

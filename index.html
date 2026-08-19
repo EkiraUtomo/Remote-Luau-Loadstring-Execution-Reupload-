@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RLLE — Remote Luau Loadstring Execution</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07070f;--surface:#0f0f1e;--surface2:#141428;--surface3:#1a1a32;
+  --border:#1f1f3a;--border2:#2a2a48;
+  --a:#6c63ff;--a2:#8b84ff;--a3:#b0abff;--aglow:rgba(108,99,255,.15);--aglow2:rgba(108,99,255,.08);
+  --green:#2dd4a0;--greendim:rgba(45,212,160,.1);
+  --red:#f05a5a;--reddim:rgba(240,90,90,.1);
+  --amber:#f0a030;--amberdim:rgba(240,160,48,.1);
+  --t1:#f0f0ff;--t2:#9090b8;--t3:#5a5a80;--t4:#35354f;
+  --mono:'JetBrains Mono',monospace;--sans:'Inter',sans-serif;--r:8px;--r2:12px;
+}
+body{font-family:var(--sans);background:var(--bg);color:var(--t1);font-size:14px;line-height:1.5;min-height:100vh}
+body::before{content:'';position:fixed;top:-300px;left:50%;transform:translateX(-50%);width:900px;height:600px;background:radial-gradient(ellipse,rgba(108,99,255,.06) 0%,transparent 65%);pointer-events:none;z-index:0}
+.wrap{max-width:640px;margin:0 auto;padding:0 20px 60px;position:relative;z-index:1}
+.header{display:flex;align-items:center;justify-content:space-between;padding:24px 0;border-bottom:1px solid var(--border);margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:11px}
+.brand-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--a),#a06bff);border-radius:9px;display:flex;align-items:center;justify-content:center}
+.brand-icon svg{width:16px;height:16px;stroke:#fff}
+.brand-name{font-size:16px;font-weight:700;letter-spacing:-.3px}
+.brand-sub{font-size:10px;color:var(--t3);font-family:var(--mono);letter-spacing:.3px;margin-top:1px}
+.sys-status{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--t3)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--t4);flex-shrink:0}
+.dot.online{background:var(--green);box-shadow:0 0 6px var(--green)}
+.dot.waiting{background:var(--amber);animation:blink 1.6s infinite}
+.dot.off{background:var(--red)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:20px;margin-bottom:16px}
+.card-title{font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.card-title svg{width:15px;height:15px;color:var(--a2);stroke:var(--a2)}
+.card-sub{font-size:12px;color:var(--t3);margin-top:-10px;margin-bottom:14px;line-height:1.5}
+.btn{display:inline-flex;align-items:center;gap:7px;border:none;border-radius:var(--r);cursor:pointer;font-family:var(--sans);font-weight:500;transition:all .15s;white-space:nowrap}
+.btn svg{width:14px;height:14px}
+.btn-sm{padding:7px 13px;font-size:12px}
+.btn-md{padding:10px 18px;font-size:13px}
+.btn-primary{background:var(--a);color:#fff}
+.btn-primary:hover{background:var(--a2);box-shadow:0 4px 18px var(--aglow)}
+.btn-ghost{background:var(--surface2);color:var(--t2);border:1px solid var(--border)}
+.btn-ghost:hover{background:var(--surface3);color:var(--t1)}
+.btn-danger{background:var(--reddim);color:var(--red);border:1px solid rgba(240,90,90,.2)}
+.btn-danger:hover{background:rgba(240,90,90,.18)}
+.btn-full{width:100%;justify-content:center}
+.btn:disabled{opacity:.5;cursor:default;pointer-events:none}
+.url-display{font-family:var(--mono);font-size:13px;color:var(--green);background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;word-break:break-all;display:flex;align-items:center;gap:10px}
+.url-display span{flex:1}
+.status-row{display:flex;gap:10px;margin-top:14px}
+.status-pill{flex:1;display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:9px 13px;font-size:12px}
+.status-pill .val{margin-left:auto;color:var(--t3);font-size:11px}
+.log-box{background:#060610;border:1px solid var(--border);border-radius:var(--r);padding:12px 14px;max-height:220px;overflow-y:auto;font-family:var(--mono);font-size:11.5px}
+.log-box::-webkit-scrollbar{width:4px}
+.log-box::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.log-entry{padding:4px 0;border-bottom:1px solid var(--border);color:var(--t2)}
+.log-entry:last-child{border-bottom:none}
+.log-entry .ts{color:var(--t4);margin-right:8px}
+.log-empty{color:var(--t4);text-align:center;padding:16px 0;font-family:var(--sans)}
+.alert{display:flex;gap:9px;padding:11px 13px;border-radius:var(--r);font-size:12px;line-height:1.55}
+.alert svg{width:14px;height:14px;flex-shrink:0;margin-top:1px}
+.a-warn{background:var(--amberdim);border:1px solid rgba(240,160,48,.2);color:var(--amber)}
+.a-ok{background:var(--greendim);border:1px solid rgba(45,212,160,.2);color:var(--green)}
+.a-err{background:var(--reddim);border:1px solid rgba(240,90,90,.2);color:var(--red)}
+.code-wrap{position:relative;margin-top:4px}
+.code-block{background:#060610;border:1px solid var(--border);border-radius:var(--r);padding:14px;font-family:var(--mono);font-size:11px;color:#c8c8f0;line-height:1.65;overflow-x:auto;max-height:340px;overflow-y:auto;white-space:pre}
+.code-block::-webkit-scrollbar{width:4px;height:4px}
+.code-block::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.code-copy{display:flex;justify-content:flex-end;margin-top:8px}
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0}
+.setting-row+.setting-row{border-top:1px solid var(--border)}
+.setting-info .setting-title{font-size:13px;font-weight:500}
+.setting-info .setting-desc{font-size:11px;color:var(--t3);margin-top:2px}
+.sw{position:relative;width:38px;height:21px;flex-shrink:0;margin-left:14px}
+.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw-track{position:absolute;inset:0;background:var(--surface3);border:1px solid var(--border2);border-radius:21px;cursor:pointer;transition:all .2s}
+.sw-track::after{content:'';position:absolute;top:2.5px;left:2.5px;width:14px;height:14px;border-radius:50%;background:var(--t3);transition:all .2s}
+.sw input:checked+.sw-track{background:var(--a);border-color:var(--a)}
+.sw input:checked+.sw-track::after{transform:translateX(17px);background:#fff}
+.slabel{font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--t4);margin:18px 0 8px}
+/* power card */
+.power-card{border-color:rgba(108,99,255,.25)}
+.power-row{display:flex;align-items:center;justify-content:space-between}
+.bridge-badge{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;padding:6px 12px;border-radius:20px}
+.bridge-badge::before{content:'';width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.bridge-badge.on{background:var(--greendim);color:var(--green)}
+.bridge-badge.on::before{background:var(--green);box-shadow:0 0 6px var(--green)}
+.bridge-badge.off{background:var(--reddim);color:var(--red)}
+.bridge-badge.off::before{background:var(--red)}
+.bridge-badge.checking{background:var(--surface3);color:var(--t3)}
+.bridge-badge.checking::before{background:var(--t4);animation:blink 1.6s infinite}
+/* receiver lobby */
+.receiver-list{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.receiver-row{display:flex;align-items:center;gap:10px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:9px 13px}
+.receiver-row.selected{border-color:var(--a);background:var(--aglow2)}
+.receiver-name{font-size:13px;font-weight:500;flex:1}
+.receiver-time{font-size:11px;color:var(--t3);font-family:var(--mono)}
+.receiver-btn{margin-left:6px}
+/* send panel textarea */
+textarea.script-editor{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;font-family:var(--mono);font-size:12px;color:var(--t1);resize:vertical;min-height:100px;line-height:1.6;outline:none;transition:border-color .15s}
+textarea.script-editor:focus{border-color:var(--a)}
+textarea.script-editor::placeholder{color:var(--t4)}
+/* update banner */
+.update-banner{display:flex;align-items:flex-start;gap:12px;background:var(--aglow2);border:1px solid rgba(108,99,255,.25);border-radius:var(--r2);padding:14px 16px;margin-bottom:20px}
+.update-banner svg.ub-icon{width:18px;height:18px;color:var(--a2);flex-shrink:0;margin-top:1px}
+.update-banner-body{flex:1}
+.update-banner-title{font-size:13px;font-weight:600;margin-bottom:3px}
+.update-banner-desc{font-size:12px;color:var(--t2);line-height:1.5}
+.update-banner-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.update-banner-close{background:none;border:none;color:var(--t3);cursor:pointer;flex-shrink:0;padding:2px}
+.update-banner-close svg{width:16px;height:16px}
+#toast{position:fixed;bottom:20px;right:20px;left:20px;margin:0 auto;max-width:300px;z-index:9999;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);padding:10px 15px;font-size:13px;font-weight:500;box-shadow:0 8px 28px rgba(0,0,0,.5);display:flex;align-items:center;gap:9px;transform:translateY(16px);opacity:0;transition:all .25s;pointer-events:none}
+#toast svg{width:14px;height:14px}
+#toast.show{transform:translateY(0);opacity:1}
+#toast.t-ok svg{color:var(--green)}
+#toast.t-err svg{color:var(--red)}
+#toast.t-info svg{color:var(--amber)}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="update-banner" style="display:none"></div>
+
+  <div class="header">
+    <div class="brand">
+      <div class="brand-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg></div>
+      <div>
+        <div class="brand-name">RLLE</div>
+        <div class="brand-sub">Remote Luau Loadstring Execution — DoggoJr Is Here</div>
+      </div>
+    </div>
+    <div class="sys-status"><div class="dot waiting" id="sys-dot"></div><span id="sys-text">Checking...</span></div>
+  </div>
+
+  <!-- Bridge power -->
+  <div class="card power-card">
+    <div class="card-title"><i data-lucide="power"></i> Bridge Power</div>
+    <div class="card-sub">Master switch. When off, no one can connect, send, or receive — even with their scripts running.</div>
+    <div class="power-row">
+      <span class="bridge-badge checking" id="bridge-power-badge">Checking...</span>
+      <label class="sw"><input type="checkbox" id="bridge-power-toggle" onchange="onBridgePowerChange()"><span class="sw-track"></span></label>
+    </div>
+    <div class="alert a-warn" id="bridge-off-warning" style="display:none;margin-top:12px">
+      <i data-lucide="alert-triangle"></i>
+      <span>Bridge is off. Players are blocked from connecting, sending, or receiving until you turn it back on.</span>
+    </div>
+  </div>
+
+  <!-- URL card -->
+  <div class="card">
+    <div class="card-title"><i data-lucide="link"></i> Your Bridge URL</div>
+    <div class="card-sub">Already filled into both scripts below — just copy and run them.</div>
+    <div class="url-display">
+      <span id="bridge-url">detecting...</span>
+      <button class="btn btn-ghost btn-md" onclick="copyUrl()"><i data-lucide="copy"></i></button>
+    </div>
+    <div class="status-row">
+      <div class="status-pill"><div class="dot waiting" id="dot1"></div> Player 1 <span class="val" id="val1">Waiting</span></div>
+      <div class="status-pill"><div class="dot waiting" id="dot2"></div> Receivers <span class="val" id="val2">None</span></div>
+    </div>
+    <div id="queue-line" style="display:none;font-size:11px;color:var(--amber);margin-top:10px;text-align:center"></div>
+    <div class="setting-row" style="margin-top:14px;border-top:1px solid var(--border);padding-top:14px">
+      <div class="setting-info">
+        <div class="setting-title">Live monitoring</div>
+        <div class="setting-desc">Turn off when leaving the page open — stops background requests.</div>
+      </div>
+      <label class="sw"><input type="checkbox" id="live-toggle" checked onchange="onLiveToggleChange()"><span class="sw-track"></span></label>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-title">Software version</div>
+        <div class="setting-desc">v<span id="current-version-label"></span> — checks every 12 hours.</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="checkForUpdates(true)"><i data-lucide="refresh-cw"></i> Check Now</button>
+    </div>
+    <div class="setting-row" id="count-me-row">
+      <div class="setting-info">
+        <div class="setting-title">Be counted (optional)</div>
+        <div class="setting-desc">One anonymous ping so DoggoJr knows how many people deployed RLLE.</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="count-me-btn" onclick="countMeIn()"><i data-lucide="hand"></i> Count Me</button>
+    </div>
+    <div style="margin-top:14px">
+      <button class="btn btn-danger btn-md btn-full" onclick="resetState()"><i data-lucide="rotate-ccw"></i> Reset Connection</button>
+    </div>
+  </div>
+
+  <!-- Online receivers lobby -->
+  <div class="card">
+    <div class="card-title"><i data-lucide="users"></i> Online Receivers</div>
+    <div class="card-sub">Players currently running the Player 2 script. Click one to send a script directly to them from here.</div>
+    <div id="receiver-lobby"><div class="log-empty">No receivers online yet.</div></div>
+  </div>
+
+  <!-- Send from website -->
+  <div class="card">
+    <div class="card-title"><i data-lucide="send"></i> Send Script from Website</div>
+    <div class="card-sub">Type or paste a script and send it directly from this page — no need to be in-game as Player 1.</div>
+    <div style="margin-bottom:10px">
+      <div style="font-size:11px;color:var(--t3);margin-bottom:6px">Target receiver</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select id="web-target" style="flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--t1);border-radius:var(--r);padding:8px 12px;font-family:var(--sans);font-size:13px;outline:none">
+          <option value="">Broadcast to all</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" onclick="refreshReceiverSelect()"><i data-lucide="refresh-cw"></i></button>
+      </div>
+    </div>
+    <textarea class="script-editor" id="web-script" placeholder="-- Type or paste Lua script here..."></textarea>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn btn-primary btn-md btn-full" onclick="sendFromWeb()"><i data-lucide="send"></i> Send</button>
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('web-script').value=''"><i data-lucide="x"></i></button>
+    </div>
+    <div id="web-send-result" style="margin-top:10px;display:none"></div>
+  </div>
+
+  <!-- Confirm toggle -->
+  <div class="card">
+    <div class="card-title"><i data-lucide="shield"></i> Confirmation Popup</div>
+    <div class="setting-row" style="padding-top:0">
+      <div class="setting-info">
+        <div class="setting-title">Player 2 confirms before executing</div>
+        <div class="setting-desc">Reflected in the generated script below. Can be flipped manually in the code.</div>
+      </div>
+      <label class="sw"><input type="checkbox" id="confirm-toggle" checked onchange="regenScripts()"><span class="sw-track"></span></label>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <div class="slabel">Player 1 — Sender</div>
+  <div class="card">
+    <div class="card-sub" style="margin-bottom:6px">Draggable executor UI in-game. Supports sending to all or a specific receiver by name.</div>
+    <div class="code-wrap">
+      <div class="code-block" id="code-p1"></div>
+    </div>
+    <div class="code-copy"><button class="btn btn-ghost btn-md" onclick="copyCode('code-p1',this)"><i data-lucide="copy"></i> Copy Script</button></div>
+  </div>
+
+  <div class="slabel">Player 2 — Receiver</div>
+  <div class="card">
+    <div class="card-sub" style="margin-bottom:6px">No UI. Registers with your Roblox username so Player 1 can target you specifically.</div>
+    <div class="code-wrap">
+      <div class="code-block" id="code-p2"></div>
+    </div>
+    <div class="code-copy"><button class="btn btn-ghost btn-md" onclick="copyCode('code-p2',this)"><i data-lucide="copy"></i> Copy Script</button></div>
+  </div>
+
+  <!-- System log -->
+  <div class="slabel">System Log</div>
+  <div class="card">
+    <div class="card-title" style="margin-bottom:10px"><i data-lucide="terminal"></i> Live Activity</div>
+    <div class="log-box" id="log-box"><div class="log-empty">No activity yet.</div></div>
+  </div>
+
+</div>
+
+<div id="toast"><i data-lucide="check-circle"></i><span id="toast-msg"></span></div>
+
+<script>
+const API = window.location.origin + "/api/bridge";
+const CURRENT_VERSION = "3.7.0";
+const VERSION_CHECK_URL = "https://raw.githubusercontent.com/UwURaww/Remote-Luau-Loadstring-Execution/main/public/version.json";
+const VERSION_CHECK_INTERVAL_MS = 12*60*60*1000;
+const STATS_HIT_URL = "https://abacus.jasoncameron.dev/hit/rlle/deployments";
+
+let pollTimer=null, sysCheckTimer=null, liveMonitoring=true;
+let currentReceivers=[];
+
+document.getElementById("bridge-url").textContent=API;
+
+let sysFailCount=0;
+async function checkSystem(){
+  try{
+    const r=await fetch(API+"?action=log");
+    const d=await r.json();
+    if(d.ok){
+      sysFailCount=0;
+      document.getElementById("sys-dot").className="dot online";
+      document.getElementById("sys-text").textContent="Online";
+      renderLog(d.log);
+    }else{
+      sysFailCount++;
+      if(sysFailCount>=2){document.getElementById("sys-dot").className="dot off";document.getElementById("sys-text").textContent="Error";}
+    }
+  }catch(e){
+    sysFailCount++;
+    if(sysFailCount>=2){document.getElementById("sys-dot").className="dot off";document.getElementById("sys-text").textContent="Offline";}
+  }
+}
+
+function renderLog(entries){
+  const box=document.getElementById("log-box");
+  if(!entries||!entries.length){box.innerHTML='<div class="log-empty">No activity yet.</div>';return}
+  box.innerHTML=entries.map(e=>{
+    const t=new Date(e.time).toLocaleTimeString();
+    return `<div class="log-entry"><span class="ts">${t}</span>${e.message}</div>`;
+  }).join("");
+}
+
+function applyBridgePowerUI(enabled){
+  const toggle=document.getElementById("bridge-power-toggle");
+  if(toggle&&toggle.checked!==enabled)toggle.checked=enabled;
+  const badge=document.getElementById("bridge-power-badge");
+  if(badge){badge.className="bridge-badge "+(enabled?"on":"off");badge.textContent=enabled?"Bridge Active":"Bridge Off";}
+  const warn=document.getElementById("bridge-off-warning");
+  if(warn)warn.style.display=enabled?"none":"flex";
+}
+
+function renderReceiverLobby(receivers){
+  currentReceivers=receivers||[];
+  const el=document.getElementById("receiver-lobby");
+  if(!currentReceivers.length){
+    el.innerHTML='<div class="log-empty">No receivers online yet.</div>';
+  }else{
+    el.innerHTML=`<div class="receiver-list">${currentReceivers.map(r=>`
+      <div class="receiver-row">
+        <div class="dot online" style="flex-shrink:0"></div>
+        <div class="receiver-name">${r.name}</div>
+        <div class="receiver-time">${timeAgo(r.lastSeen)}</div>
+        <button class="btn btn-ghost btn-sm receiver-btn" onclick="quickSendToReceiver('${r.id}','${r.name}')"><i data-lucide="send"></i></button>
+      </div>`).join("")}</div>`;
+  }
+  refreshReceiverSelect();
+  lucide.createIcons();
+}
+
+function timeAgo(ts){
+  const s=Math.floor((Date.now()-ts)/1000);
+  if(s<5)return "just now";
+  if(s<60)return s+"s ago";
+  return Math.floor(s/60)+"m ago";
+}
+
+function refreshReceiverSelect(){
+  const sel=document.getElementById("web-target");
+  const cur=sel.value;
+  sel.innerHTML='<option value="">Broadcast to all</option>';
+  currentReceivers.forEach(r=>{
+    const opt=document.createElement("option");
+    opt.value=r.id;
+    opt.textContent=r.name;
+    sel.appendChild(opt);
+  });
+  if(cur)sel.value=cur;
+}
+
+function quickSendToReceiver(id,name){
+  document.getElementById("web-target").value=id;
+  document.getElementById("web-script").focus();
+  document.getElementById("web-script").scrollIntoView({behavior:"smooth",block:"center"});
+  toast("Selected "+name+" as target","ok");
+}
+
+async function sendFromWeb(){
+  const script=document.getElementById("web-script").value.trim();
+  const target=document.getElementById("web-target").value||null;
+  const resultEl=document.getElementById("web-send-result");
+  if(!script){
+    resultEl.style.display="block";
+    resultEl.innerHTML='<div class="alert a-warn"><i data-lucide="alert-triangle"></i> Script is empty.</div>';
+    lucide.createIcons();
+    setTimeout(()=>resultEl.style.display="none",3000);
+    return;
+  }
+  try{
+    const body={script,sender:"Website"};
+    if(target)body.target=target;
+    const r=await fetch(API+"?action=send",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(body)
+    });
+    const d=await r.json();
+    resultEl.style.display="block";
+    if(d.ok){
+      const who=target?(currentReceivers.find(x=>x.id===target)?.name||target):"all receivers";
+      resultEl.innerHTML=`<div class="alert a-ok"><i data-lucide="check-circle"></i> Sent to ${who}.</div>`;
+      toast("Script sent","ok");
+    }else if(d.disabled){
+      resultEl.innerHTML='<div class="alert a-warn"><i data-lucide="alert-triangle"></i> Bridge is off. Turn it on first.</div>';
+    }else{
+      resultEl.innerHTML=`<div class="alert a-err"><i data-lucide="x-circle"></i> ${d.error||"Send failed"}</div>`;
+    }
+    lucide.createIcons();
+    setTimeout(()=>resultEl.style.display="none",4000);
+  }catch(e){
+    toast("Network error","err");
+  }
+}
+
+async function pollStatusOnce(){
+  try{
+    const r=await fetch(API+"?action=status");
+    const d=await r.json();
+    if(d.ok){
+      const enabled=d.enabled!==false;
+      applyBridgePowerUI(enabled);
+      if(enabled){
+        document.getElementById("dot1").className="dot "+(d.p1Connected?"online":"waiting");
+        document.getElementById("val1").textContent=d.p1Connected?"Connected":"Waiting";
+        const n=d.receivers?d.receivers.length:0;
+        document.getElementById("dot2").className="dot "+(n>0?"online":"waiting");
+        document.getElementById("val2").textContent=n>0?n+" online":"None";
+        renderReceiverLobby(d.receivers||[]);
+      }else{
+        ["dot1","dot2"].forEach(id=>{document.getElementById(id).className="dot off";});
+        document.getElementById("val1").textContent="Bridge Off";
+        document.getElementById("val2").textContent="Bridge Off";
+        renderReceiverLobby([]);
+      }
+      setQueue(d.queueLength||0);
+    }
+  }catch(e){}
+}
+
+function startPoll(){clearInterval(pollTimer);pollStatusOnce();pollTimer=setInterval(pollStatusOnce,6000);}
+
+let bridgePowerBusy=false;
+async function onBridgePowerChange(){
+  if(bridgePowerBusy)return;
+  const toggle=document.getElementById("bridge-power-toggle");
+  const wantOn=toggle.checked;
+  bridgePowerBusy=true;toggle.disabled=true;
+  try{
+    const r=await fetch(API+"?action=set_enabled&value="+(wantOn?"1":"0"));
+    const d=await r.json();
+    if(d.ok){applyBridgePowerUI(d.enabled);toast(d.enabled?"Bridge ON — players can connect":"Bridge OFF — players blocked",d.enabled?"ok":"info");}
+    else{toggle.checked=!wantOn;toast("Could not change bridge power","err");}
+  }catch(e){toggle.checked=!wantOn;toast("Could not reach server","err");}
+  toggle.disabled=false;bridgePowerBusy=false;
+}
+
+function setQueue(n){
+  const el=document.getElementById("queue-line");
+  if(!el)return;
+  if(n>0){el.style.display="block";el.textContent=n===1?"1 script waiting to be picked up":n+" scripts waiting";}
+  else{el.style.display="none";}
+}
+
+function startMonitoring(){liveMonitoring=true;checkSystem();startPoll();sysCheckTimer=setInterval(checkSystem,8000);}
+function stopMonitoring(){
+  liveMonitoring=false;clearInterval(pollTimer);clearInterval(sysCheckTimer);
+  document.getElementById("sys-dot").className="dot";document.getElementById("sys-text").textContent="Paused";
+  document.getElementById("dot1").className="dot";document.getElementById("val1").textContent="Paused";
+  document.getElementById("dot2").className="dot";document.getElementById("val2").textContent="Paused";
+}
+function onLiveToggleChange(){
+  const on=document.getElementById("live-toggle").checked;
+  localStorage.setItem("rlle_live_monitoring",on?"1":"0");
+  if(on){startMonitoring();toast("Live monitoring resumed","ok");}
+  else{stopMonitoring();toast("Live monitoring paused","info");}
+}
+
+async function resetState(){
+  try{await fetch(API+"?action=reset");pollStatusOnce();toast("Connection reset","ok");checkSystem();}
+  catch(e){toast("Could not reach server","err");}
+}
+
+function copyUrl(){navigator.clipboard.writeText(API).then(()=>toast("URL copied","ok"));}
+function copyCode(id,btn){
+  navigator.clipboard.writeText(document.getElementById(id).textContent).then(()=>{
+    const orig=btn.innerHTML;btn.innerHTML='<i data-lucide="check"></i> Copied!';lucide.createIcons();
+    setTimeout(()=>{btn.innerHTML=orig;lucide.createIcons();},1800);
+  });
+}
+
+function regenScripts(){
+  const confirmOn=document.getElementById("confirm-toggle").checked;
+  document.getElementById("code-p1").textContent=buildP1();
+  document.getElementById("code-p2").textContent=buildP2(confirmOn);
+  lucide.createIcons();
+}
+
+function toast(msg,type){
+  const t=document.getElementById("toast");
+  const icons={ok:"check-circle",err:"x-circle",info:"pause-circle",loading:"loader"};
+  t.className="show t-"+(type==="loading"?"info":type);
+  t.innerHTML=`<i data-lucide="${icons[type]||"info"}"></i><span>${msg}</span>`;
+  lucide.createIcons();clearTimeout(window._tt);
+  window._tt=setTimeout(()=>t.className="",2600);
+}
+
+function buildP1(){
+return `--DoggoJr is Here
+local RLLE_URL = "${API}"
+
+local HttpService = game:GetService("HttpService")
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+
+local senderName = (Players.LocalPlayer and Players.LocalPlayer.Name) or "Unknown"
+local targetReceiver = nil
+local tutorialDone = false
+
+local function buildUI()
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "RLLEUI"
+    screenGui.ResetOnSpawn = false
+    screenGui.Parent = game:GetService("CoreGui")
+
+    local main = Instance.new("Frame")
+    main.Size = UDim2.new(0, 320, 0, 310)
+    main.Position = UDim2.new(0.5, -160, 0.5, -155)
+    main.BackgroundColor3 = Color3.fromRGB(12, 12, 22)
+    main.BorderSizePixel = 0
+    main.Parent = screenGui
+    Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
+    local stroke = Instance.new("UIStroke", main)
+    stroke.Color = Color3.fromRGB(40, 40, 70)
+
+    local topbar = Instance.new("Frame")
+    topbar.Size = UDim2.new(1, 0, 0, 36)
+    topbar.BackgroundColor3 = Color3.fromRGB(18, 18, 32)
+    topbar.BorderSizePixel = 0
+    topbar.Parent = main
+    Instance.new("UICorner", topbar).CornerRadius = UDim.new(0, 10)
+
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -80, 1, 0)
+    title.Position = UDim2.new(0, 12, 0, 0)
+    title.BackgroundTransparency = 1
+    title.Text = "RLLE Executor"
+    title.TextColor3 = Color3.fromRGB(200, 200, 255)
+    title.TextSize = 13
+    title.Font = Enum.Font.GothamBold
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Parent = topbar
+
+    local statusDot = Instance.new("Frame")
+    statusDot.Size = UDim2.new(0, 8, 0, 8)
+    statusDot.Position = UDim2.new(1, -52, 0.5, -4)
+    statusDot.BackgroundColor3 = Color3.fromRGB(100, 100, 140)
+    statusDot.BorderSizePixel = 0
+    statusDot.Parent = topbar
+    Instance.new("UICorner", statusDot).CornerRadius = UDim.new(1, 0)
+
+    local minBtn = Instance.new("TextButton")
+    minBtn.Size = UDim2.new(0, 28, 0, 22)
+    minBtn.Position = UDim2.new(1, -36, 0.5, -11)
+    minBtn.BackgroundColor3 = Color3.fromRGB(30, 30, 50)
+    minBtn.BorderSizePixel = 0
+    minBtn.Text = "—"
+    minBtn.TextColor3 = Color3.fromRGB(130, 130, 180)
+    minBtn.TextSize = 13
+    minBtn.Font = Enum.Font.GothamBold
+    minBtn.Parent = topbar
+    Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 6)
+
+    local content = Instance.new("Frame")
+    content.Size = UDim2.new(1, -20, 1, -46)
+    content.Position = UDim2.new(0, 10, 0, 40)
+    content.BackgroundTransparency = 1
+    content.Parent = main
+
+    -- Target label
+    local targetLabel = Instance.new("TextLabel")
+    targetLabel.Name = "TargetLabel"
+    targetLabel.Size = UDim2.new(1, 0, 0, 16)
+    targetLabel.BackgroundTransparency = 1
+    targetLabel.Text = "Target: All receivers"
+    targetLabel.TextColor3 = Color3.fromRGB(80, 80, 130)
+    targetLabel.TextSize = 11
+    targetLabel.Font = Enum.Font.Gotham
+    targetLabel.TextXAlignment = Enum.TextXAlignment.Left
+    targetLabel.Parent = content
+
+    local editorBg = Instance.new("Frame")
+    editorBg.Size = UDim2.new(1, 0, 0, 148)
+    editorBg.Position = UDim2.new(0, 0, 0, 20)
+    editorBg.BackgroundColor3 = Color3.fromRGB(8, 8, 16)
+    editorBg.BorderSizePixel = 0
+    editorBg.Parent = content
+    Instance.new("UICorner", editorBg).CornerRadius = UDim.new(0, 7)
+    local ebs = Instance.new("UIStroke", editorBg)
+    ebs.Color = Color3.fromRGB(30, 30, 55)
+
+    local scriptBox = Instance.new("TextBox")
+    scriptBox.Size = UDim2.new(1, -14, 1, -10)
+    scriptBox.Position = UDim2.new(0, 7, 0, 5)
+    scriptBox.BackgroundTransparency = 1
+    scriptBox.Text = ""
+    scriptBox.PlaceholderText = "-- Paste or type Lua script here..."
+    scriptBox.PlaceholderColor3 = Color3.fromRGB(60, 60, 90)
+    scriptBox.TextColor3 = Color3.fromRGB(180, 180, 230)
+    scriptBox.TextSize = 12
+    scriptBox.Font = Enum.Font.Code
+    scriptBox.MultiLine = true
+    scriptBox.TextXAlignment = Enum.TextXAlignment.Left
+    scriptBox.TextYAlignment = Enum.TextYAlignment.Top
+    scriptBox.ClearTextOnFocus = false
+    scriptBox.Parent = editorBg
+
+    -- Bottom row: clear + refresh + send
+    local bottomRow = Instance.new("Frame")
+    bottomRow.Size = UDim2.new(1, 0, 0, 30)
+    bottomRow.Position = UDim2.new(0, 0, 0, 176)
+    bottomRow.BackgroundTransparency = 1
+    bottomRow.Parent = content
+
+    local clearBtn = Instance.new("TextButton")
+    clearBtn.Size = UDim2.new(0, 54, 1, 0)
+    clearBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 45)
+    clearBtn.BorderSizePixel = 0
+    clearBtn.Text = "Clear"
+    clearBtn.TextColor3 = Color3.fromRGB(120, 120, 170)
+    clearBtn.TextSize = 12
+    clearBtn.Font = Enum.Font.Gotham
+    clearBtn.Parent = bottomRow
+    Instance.new("UICorner", clearBtn).CornerRadius = UDim.new(0, 7)
+
+    local refreshBtn = Instance.new("TextButton")
+    refreshBtn.Size = UDim2.new(0, 54, 1, 0)
+    refreshBtn.Position = UDim2.new(0, 62, 0, 0)
+    refreshBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 45)
+    refreshBtn.BorderSizePixel = 0
+    refreshBtn.Text = "Rcvrs"
+    refreshBtn.TextColor3 = Color3.fromRGB(140, 140, 200)
+    refreshBtn.TextSize = 11
+    refreshBtn.Font = Enum.Font.Gotham
+    refreshBtn.Parent = bottomRow
+    Instance.new("UICorner", refreshBtn).CornerRadius = UDim.new(0, 7)
+
+    local sendBtn = Instance.new("TextButton")
+    sendBtn.Size = UDim2.new(1, -126, 1, 0)
+    sendBtn.Position = UDim2.new(0, 124, 0, 0)
+    sendBtn.BackgroundColor3 = Color3.fromRGB(80, 72, 200)
+    sendBtn.BorderSizePixel = 0
+    sendBtn.Text = "Send to All"
+    sendBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    sendBtn.TextSize = 13
+    sendBtn.Font = Enum.Font.GothamBold
+    sendBtn.Parent = bottomRow
+    Instance.new("UICorner", sendBtn).CornerRadius = UDim.new(0, 7)
+
+    -- Receiver list
+    local rcvrLabel = Instance.new("TextLabel")
+    rcvrLabel.Size = UDim2.new(1, 0, 0, 14)
+    rcvrLabel.Position = UDim2.new(0, 0, 0, 214)
+    rcvrLabel.BackgroundTransparency = 1
+    rcvrLabel.Text = "ONLINE RECEIVERS"
+    rcvrLabel.TextColor3 = Color3.fromRGB(60, 60, 100)
+    rcvrLabel.TextSize = 10
+    rcvrLabel.Font = Enum.Font.GothamBold
+    rcvrLabel.TextXAlignment = Enum.TextXAlignment.Left
+    rcvrLabel.Parent = content
+
+    local rcvrFrame = Instance.new("ScrollingFrame")
+    rcvrFrame.Name = "ReceiverFrame"
+    rcvrFrame.Size = UDim2.new(1, 0, 0, 48)
+    rcvrFrame.Position = UDim2.new(0, 0, 0, 230)
+    rcvrFrame.BackgroundColor3 = Color3.fromRGB(8, 8, 16)
+    rcvrFrame.BorderSizePixel = 0
+    rcvrFrame.ScrollBarThickness = 3
+    rcvrFrame.Parent = content
+    Instance.new("UICorner", rcvrFrame).CornerRadius = UDim.new(0, 6)
+    local rcvrLayout = Instance.new("UIListLayout")
+    rcvrLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    rcvrLayout.Padding = UDim.new(0, 2)
+    rcvrLayout.Parent = rcvrFrame
+
+    local feedbackLabel = Instance.new("TextLabel")
+    feedbackLabel.Name = "FeedbackLabel"
+    feedbackLabel.Size = UDim2.new(1, 0, 0, 14)
+    feedbackLabel.Position = UDim2.new(0, 0, 0, 284)
+    feedbackLabel.BackgroundTransparency = 1
+    feedbackLabel.Text = ""
+    feedbackLabel.TextColor3 = Color3.fromRGB(80, 200, 150)
+    feedbackLabel.TextSize = 11
+    feedbackLabel.Font = Enum.Font.Gotham
+    feedbackLabel.TextXAlignment = Enum.TextXAlignment.Left
+    feedbackLabel.Parent = content
+
+    local miniTab = Instance.new("TextButton")
+    miniTab.Size = UDim2.new(0, 110, 0, 30)
+    miniTab.Position = main.Position
+    miniTab.BackgroundColor3 = Color3.fromRGB(18, 18, 32)
+    miniTab.BorderSizePixel = 0
+    miniTab.Text = "RLLE Executor"
+    miniTab.TextColor3 = Color3.fromRGB(160, 155, 255)
+    miniTab.TextSize = 12
+    miniTab.Font = Enum.Font.GothamBold
+    miniTab.Visible = false
+    miniTab.Parent = screenGui
+    Instance.new("UICorner", miniTab).CornerRadius = UDim.new(0, 8)
+    local mts = Instance.new("UIStroke", miniTab)
+    mts.Color = Color3.fromRGB(60, 55, 120)
+
+    return screenGui, main, miniTab, scriptBox, sendBtn, clearBtn, minBtn, statusDot, feedbackLabel, rcvrFrame, refreshBtn, targetLabel
+end
+
+local function makeDraggable(frame, handle)
+    local dragging, dragStart, startPos
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true; dragStart = input.Position; startPos = frame.Position
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+end
+
+local feedbackLabel
+local function setFeedback(msg, color)
+    if not feedbackLabel then return end
+    feedbackLabel.Text = msg
+    feedbackLabel.TextColor3 = color or Color3.fromRGB(80, 200, 150)
+    task.delay(3, function()
+        if feedbackLabel.Text == msg then feedbackLabel.Text = "" end
+    end)
+end
+
+local function showTutorial(screenGui)
+    local overlay = Instance.new("Frame")
+    overlay.Size = UDim2.new(1, 0, 1, 0)
+    overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    overlay.BackgroundTransparency = 0.4
+    overlay.ZIndex = 10
+    overlay.Parent = screenGui
+
+    local box = Instance.new("Frame")
+    box.Size = UDim2.new(0, 280, 0, 200)
+    box.Position = UDim2.new(0.5, -140, 0.5, -100)
+    box.BackgroundColor3 = Color3.fromRGB(14, 14, 26)
+    box.BorderSizePixel = 0
+    box.ZIndex = 11
+    box.Parent = screenGui
+    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 12)
+    local bs = Instance.new("UIStroke", box)
+    bs.Color = Color3.fromRGB(80, 72, 200); bs.ZIndex = 11
+
+    local steps = {
+        {"Welcome to RLLE Executor", "Send Lua scripts to other players in real time.", "1/3"},
+        {"Target a specific player", "Hit Rcvrs to see who's online, then click their name to target just them.", "2/3"},
+        {"Or broadcast to all", "Leave target on All to send to every connected receiver at once.", "3/3"},
+    }
+    local current = 1
+
+    local stepLabel = Instance.new("TextLabel")
+    stepLabel.Size = UDim2.new(1,-24,0,14); stepLabel.Position = UDim2.new(0,12,0,14)
+    stepLabel.BackgroundTransparency=1; stepLabel.Text=steps[1][3]
+    stepLabel.TextColor3=Color3.fromRGB(80,80,140); stepLabel.TextSize=10
+    stepLabel.Font=Enum.Font.GothamBold; stepLabel.TextXAlignment=Enum.TextXAlignment.Left
+    stepLabel.ZIndex=12; stepLabel.Parent=box
+
+    local titleLabel = Instance.new("TextLabel")
+    titleLabel.Size=UDim2.new(1,-24,0,24); titleLabel.Position=UDim2.new(0,12,0,30)
+    titleLabel.BackgroundTransparency=1; titleLabel.Text=steps[1][1]
+    titleLabel.TextColor3=Color3.fromRGB(200,195,255); titleLabel.TextSize=15
+    titleLabel.Font=Enum.Font.GothamBold; titleLabel.TextXAlignment=Enum.TextXAlignment.Left
+    titleLabel.TextWrapped=true; titleLabel.ZIndex=12; titleLabel.Parent=box
+
+    local descLabel = Instance.new("TextLabel")
+    descLabel.Size=UDim2.new(1,-24,0,80); descLabel.Position=UDim2.new(0,12,0,62)
+    descLabel.BackgroundTransparency=1; descLabel.Text=steps[1][2]
+    descLabel.TextColor3=Color3.fromRGB(130,130,180); descLabel.TextSize=13
+    descLabel.Font=Enum.Font.Gotham; descLabel.TextXAlignment=Enum.TextXAlignment.Left
+    descLabel.TextWrapped=true; descLabel.ZIndex=12; descLabel.Parent=box
+
+    local nextBtn = Instance.new("TextButton")
+    nextBtn.Size=UDim2.new(1,-24,0,36); nextBtn.Position=UDim2.new(0,12,1,-50)
+    nextBtn.BackgroundColor3=Color3.fromRGB(80,72,200); nextBtn.BorderSizePixel=0
+    nextBtn.Text="Next"; nextBtn.TextColor3=Color3.fromRGB(255,255,255)
+    nextBtn.TextSize=13; nextBtn.Font=Enum.Font.GothamBold; nextBtn.ZIndex=12; nextBtn.Parent=box
+    Instance.new("UICorner",nextBtn).CornerRadius=UDim.new(0,8)
+
+    nextBtn.MouseButton1Click:Connect(function()
+        current=current+1
+        if current>#steps then overlay:Destroy();box:Destroy();tutorialDone=true;return end
+        stepLabel.Text=steps[current][3]; titleLabel.Text=steps[current][1]
+        descLabel.Text=steps[current][2]
+        if current==#steps then nextBtn.Text="Got it" end
+    end)
+end
+
+local function connectToRLLE()
+    local ok, res = pcall(function()
+        return HttpService:RequestAsync({Url=RLLE_URL.."?action=connect&role=p1",Method="GET"})
+    end)
+    if ok and res then
+        if res.StatusCode==200 then
+            local _, d = pcall(function() return HttpService:JSONDecode(res.Body) end)
+            if d and d.ok==true then return true, false end
+        end
+        local _, d = pcall(function() return HttpService:JSONDecode(res.Body) end)
+        if d and d.disabled then return false, true end
+    end
+    return false, false
+end
+
+local onlineReceivers = {}
+
+local function fetchReceivers(rcvrFrame, targetLabel, sendBtn)
+    local ok, res = pcall(function()
+        return HttpService:RequestAsync({Url=RLLE_URL.."?action=receivers",Method="GET"})
+    end)
+    if not (ok and res and res.StatusCode==200) then return end
+    local _, d = pcall(function() return HttpService:JSONDecode(res.Body) end)
+    if not (d and d.ok) then return end
+
+    onlineReceivers = d.receivers or {}
+
+    for _, child in ipairs(rcvrFrame:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+
+    if #onlineReceivers==0 then
+        local empty = Instance.new("TextButton")
+        empty.Size=UDim2.new(1,0,0,20); empty.BackgroundTransparency=1
+        empty.Text="No receivers online"; empty.TextColor3=Color3.fromRGB(60,60,100)
+        empty.TextSize=11; empty.Font=Enum.Font.Gotham; empty.Active=false; empty.Parent=rcvrFrame
+    else
+        for i, r in ipairs(onlineReceivers) do
+            local btn = Instance.new("TextButton")
+            btn.Size=UDim2.new(1,0,0,20); btn.LayoutOrder=i
+            local isSelected = targetReceiver and targetReceiver.id==r.id
+            btn.BackgroundColor3=isSelected and Color3.fromRGB(50,45,120) or Color3.fromRGB(15,15,28)
+            btn.BorderSizePixel=0
+            btn.Text=(isSelected and "► " or "   ")..r.name
+            btn.TextColor3=isSelected and Color3.fromRGB(180,175,255) or Color3.fromRGB(150,150,200)
+            btn.TextSize=11; btn.Font=Enum.Font.Gotham
+            btn.TextXAlignment=Enum.TextXAlignment.Left; btn.Parent=rcvrFrame
+
+            btn.MouseButton1Click:Connect(function()
+                if targetReceiver and targetReceiver.id==r.id then
+                    targetReceiver=nil
+                    targetLabel.Text="Target: All receivers"
+                    sendBtn.Text="Send to All"
+                    sendBtn.BackgroundColor3=Color3.fromRGB(80,72,200)
+                else
+                    targetReceiver=r
+                    targetLabel.Text="Target: "..r.name
+                    sendBtn.Text="Send to "..r.name
+                    sendBtn.BackgroundColor3=Color3.fromRGB(40,120,80)
+                end
+                fetchReceivers(rcvrFrame, targetLabel, sendBtn)
+            end)
+        end
+    end
+    rcvrFrame.CanvasSize=UDim2.new(0,0,0, rcvrFrame.UIListLayout and rcvrFrame.UIListLayout.AbsoluteContentSize.Y or 44)
+end
+
+local function sendScript(code)
+    if code=="" then setFeedback("Script is empty.",Color3.fromRGB(220,100,100));return end
+    local payload = {script=code, sender=senderName}
+    if targetReceiver then payload.target=targetReceiver.id end
+    local body = HttpService:JSONEncode(payload)
+    local ok, res = pcall(function()
+        return HttpService:RequestAsync({
+            Url=RLLE_URL.."?action=send", Method="POST",
+            Headers={["Content-Type"]="application/json"}, Body=body
+        })
+    end)
+    if ok and res then
+        local _, d = pcall(function() return HttpService:JSONDecode(res.Body) end)
+        if res.StatusCode==200 and d and d.ok then
+            local who = targetReceiver and targetReceiver.name or "all"
+            setFeedback("Sent to "..who..".")
+            return
+        end
+        if d and d.disabled then
+            setFeedback("Bridge is off. Ask the host to turn it on.",Color3.fromRGB(240,160,48));return
+        end
+    end
+    setFeedback("Send failed.",Color3.fromRGB(220,100,100))
+end
+
+local screenGui, main, miniTab, scriptBox, sendBtn, clearBtn, minBtn, statusDot, fb, rcvrFrame, refreshBtn, targetLabel = buildUI()
+feedbackLabel = fb
+
+makeDraggable(main, main:FindFirstChildOfClass("Frame") or main)
+makeDraggable(miniTab, miniTab)
+
+minBtn.MouseButton1Click:Connect(function() main.Visible=false;miniTab.Visible=true;miniTab.Position=main.Position end)
+miniTab.MouseButton1Click:Connect(function() main.Visible=true;miniTab.Visible=false end)
+clearBtn.MouseButton1Click:Connect(function() scriptBox.Text="" end)
+sendBtn.MouseButton1Click:Connect(function() sendScript(scriptBox.Text) end)
+refreshBtn.MouseButton1Click:Connect(function() fetchReceivers(rcvrFrame,targetLabel,sendBtn);setFeedback("Receivers refreshed.") end)
+
+task.spawn(function()
+    local ok, disabled = connectToRLLE()
+    if ok then
+        statusDot.BackgroundColor3=Color3.fromRGB(45,212,160); setFeedback("Connected.")
+        fetchReceivers(rcvrFrame,targetLabel,sendBtn)
+    elseif disabled then
+        statusDot.BackgroundColor3=Color3.fromRGB(240,160,48)
+        setFeedback("Bridge is turned off by the host.",Color3.fromRGB(240,160,48))
+    else
+        statusDot.BackgroundColor3=Color3.fromRGB(220,90,90)
+        setFeedback("Connection failed.",Color3.fromRGB(220,100,100))
+    end
+    if not tutorialDone then showTutorial(screenGui) end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(12)
+        fetchReceivers(rcvrFrame,targetLabel,sendBtn)
+    end
+end)
+`;
+}
+
+function buildP2(confirmOn){
+const receiverId = "rx_"+Math.random().toString(36).slice(2,9);
+return `--DoggoJr is Here
+local CONFIRM_BEFORE_EXECUTE = ${confirmOn?"true":"false"}
+local RLLE_URL  = "${API}"
+local POLL_RATE = 5
+local RECEIVER_ID = "${receiverId}"
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+
+local receiverName = (Players.LocalPlayer and Players.LocalPlayer.Name) or "Unknown"
+local isConnected = false
+local consecutiveFails = 0
+local waitingForConfirm = false
+local bridgeOffNotified = false
+
+local function connect()
+    local ok, res = pcall(function()
+        return HttpService:RequestAsync({
+            Url = RLLE_URL.."?action=connect&role=p2&name="..HttpService:UrlEncode(receiverName).."&id="..RECEIVER_ID,
+            Method = "GET"
+        })
+    end)
+    if ok and res then
+        if res.StatusCode==200 then return true, false end
+        local _, d = pcall(function() return HttpService:JSONDecode(res.Body) end)
+        if d and d.disabled then return false, true end
+    end
+    return false, false
+end
+
+local function notify(title, msg, dur)
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification",{Title=title,Text=msg,Duration=dur or 6})
+    end)
+end
+
+local function showConfirm(scriptContent, fromName, callback)
+    local sg = Instance.new("ScreenGui")
+    sg.Name="RLLEConfirm"; sg.ResetOnSpawn=false
+    sg.Parent=Players.LocalPlayer:WaitForChild("PlayerGui")
+
+    local overlay = Instance.new("Frame")
+    overlay.Size=UDim2.new(1,0,1,0); overlay.BackgroundColor3=Color3.fromRGB(0,0,0)
+    overlay.BackgroundTransparency=0.5; overlay.Parent=sg
+
+    local box = Instance.new("Frame")
+    box.Size=UDim2.new(0,270,0,160); box.Position=UDim2.new(0.5,-135,0.5,-80)
+    box.BackgroundColor3=Color3.fromRGB(14,14,26); box.BorderSizePixel=0; box.Parent=sg
+    Instance.new("UICorner",box).CornerRadius=UDim.new(0,12)
+    local bs=Instance.new("UIStroke",box); bs.Color=Color3.fromRGB(80,72,200)
+
+    local title=Instance.new("TextLabel")
+    title.Size=UDim2.new(1,-20,0,20); title.Position=UDim2.new(0,10,0,12)
+    title.BackgroundTransparency=1; title.Text="Script Incoming"
+    title.TextColor3=Color3.fromRGB(200,195,255); title.TextSize=14
+    title.Font=Enum.Font.GothamBold; title.TextXAlignment=Enum.TextXAlignment.Left; title.Parent=box
+
+    local sub=Instance.new("TextLabel")
+    sub.Size=UDim2.new(1,-20,0,40); sub.Position=UDim2.new(0,10,0,36)
+    sub.BackgroundTransparency=1
+    sub.Text=(fromName or "Player 1").." wants to run a script on you. Execute it?"
+    sub.TextColor3=Color3.fromRGB(130,130,180); sub.TextSize=12
+    sub.Font=Enum.Font.Gotham; sub.TextXAlignment=Enum.TextXAlignment.Left
+    sub.TextWrapped=true; sub.Parent=box
+
+    local denyBtn=Instance.new("TextButton")
+    denyBtn.Size=UDim2.new(0.46,0,0,34); denyBtn.Position=UDim2.new(0,10,1,-46)
+    denyBtn.BackgroundColor3=Color3.fromRGB(50,18,18); denyBtn.BorderSizePixel=0
+    denyBtn.Text="Deny"; denyBtn.TextColor3=Color3.fromRGB(220,90,90)
+    denyBtn.TextSize=13; denyBtn.Font=Enum.Font.GothamBold; denyBtn.Parent=box
+    Instance.new("UICorner",denyBtn).CornerRadius=UDim.new(0,8)
+
+    local allowBtn=Instance.new("TextButton")
+    allowBtn.Size=UDim2.new(0.46,0,0,34); allowBtn.Position=UDim2.new(0.54,0,1,-46)
+    allowBtn.BackgroundColor3=Color3.fromRGB(80,72,200); allowBtn.BorderSizePixel=0
+    allowBtn.Text="Execute"; allowBtn.TextColor3=Color3.fromRGB(255,255,255)
+    allowBtn.TextSize=13; allowBtn.Font=Enum.Font.GothamBold; allowBtn.Parent=box
+    Instance.new("UICorner",allowBtn).CornerRadius=UDim.new(0,8)
+
+    allowBtn.MouseButton1Click:Connect(function() sg:Destroy(); callback(true) end)
+    denyBtn.MouseButton1Click:Connect(function() sg:Destroy(); callback(false); notify("RLLE","Script denied.",3) end)
+end
+
+local function runScript(code)
+    if type(code)~="string" then notify("RLLE — Error","Malformed script, skipped.",6);return end
+    local ok, err = pcall(function() loadstring(code)() end)
+    if not ok then notify("RLLE — Error",tostring(err),8) end
+end
+
+task.spawn(function()
+    local ok, disabled = connect()
+    isConnected = ok
+    if ok then
+        notify("RLLE Connected","Listening as "..receiverName.." — Player 1 can target you by name.",5)
+    elseif disabled then
+        notify("RLLE","Bridge is off. Will auto-connect when the host turns it on.",6)
+    else
+        notify("RLLE","Could not connect. Check the URL at the top of this script.",6)
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(POLL_RATE)
+        if waitingForConfirm then continue end
+
+        local ok, res = pcall(function()
+            return HttpService:RequestAsync({Url=RLLE_URL.."?action=poll&id="..RECEIVER_ID,Method="GET"})
+        end)
+
+        if ok and res and res.StatusCode==200 then
+            consecutiveFails=0; bridgeOffNotified=false
+            if not isConnected then
+                isConnected=true; notify("RLLE","Connection restored.",4)
+            end
+            local _, d = pcall(function() return HttpService:JSONDecode(res.Body) end)
+            if d and d.ok and d.script~=nil then
+                local fromName = d.sender or "Player 1"
+                if CONFIRM_BEFORE_EXECUTE then
+                    waitingForConfirm=true
+                    notify("RLLE",fromName.." sent a script — check the prompt.",4)
+                    showConfirm(d.script,fromName,function(allowed)
+                        if allowed then runScript(d.script) end
+                        waitingForConfirm=false
+                    end)
+                else
+                    notify("RLLE","Executing script from "..fromName..".",3)
+                    runScript(d.script)
+                end
+            end
+        elseif ok and res and res.StatusCode==503 then
+            isConnected=false
+            if not bridgeOffNotified then
+                bridgeOffNotified=true
+                notify("RLLE","Bridge turned off by host. Waiting for it to come back on.",5)
+            end
+        else
+            consecutiveFails=consecutiveFails+1
+            if consecutiveFails==3 and isConnected then
+                isConnected=false; notify("RLLE","Connection lost. Retrying...",5)
+            end
+        end
+    end
+end)
+`;
+}
+
+async function checkForUpdates(force){
+  try{
+    if(!force){
+      const last=parseInt(localStorage.getItem("rlle_update_last_check")||"0",10);
+      if(Date.now()-last<VERSION_CHECK_INTERVAL_MS)return;
+    }
+    if(force)toast("Checking for updates...","loading");
+    const r=await fetch(VERSION_CHECK_URL);
+    if(!r.ok){if(force)toast("Could not check for updates","err");return;}
+    const data=await r.json();
+    localStorage.setItem("rlle_update_last_check",String(Date.now()));
+    if(!data.version||data.version===CURRENT_VERSION){if(force)toast("You're on the latest version (v"+CURRENT_VERSION+")","ok");return;}
+    if(!force){const d=localStorage.getItem("rlle_update_dismissed");if(d===data.version)return;}
+    showUpdateBanner(data.version,data.notes||"");
+    if(force)toast("Update available: v"+data.version,"ok");
+  }catch(e){if(force)toast("Could not reach the update server","err");}
+}
+
+function showUpdateBanner(newVersion,notes){
+  const el=document.getElementById("update-banner");
+  el.style.display="block";
+  el.innerHTML=`<div class="update-banner"><i data-lucide="sparkles" class="ub-icon"></i><div class="update-banner-body"><div class="update-banner-title">Update available — v${newVersion}</div><div class="update-banner-desc">${notes}</div><div class="update-banner-actions"><button class="btn btn-primary btn-sm" onclick="openUpdateWorkflow()"><i data-lucide="refresh-cw"></i> Update My Deployment</button><a class="btn btn-ghost btn-sm" href="https://github.com/UwURaww/Remote-Luau-Loadstring-Execution" target="_blank"><i data-lucide="github"></i> View on GitHub</a></div></div><button class="update-banner-close" onclick="dismissUpdateBanner('${newVersion}')"><i data-lucide="x"></i></button></div>`;
+  lucide.createIcons();
+}
+
+async function openUpdateWorkflow(){
+  try{
+    const r=await fetch(API+"?action=repo");const d=await r.json();
+    if(d.ok&&d.owner&&d.repo){window.open(`https://github.com/${d.owner}/${d.repo}/actions/workflows/sync-upstream.yml`,"_blank");toast("Opening Actions tab — click Run workflow","ok");}
+    else{window.open("https://github.com/UwURaww/Remote-Luau-Loadstring-Execution","_blank");toast("Open your repo's Actions tab and run Sync Upstream","err");}
+  }catch(e){toast("Could not reach the server","err");}
+}
+
+function dismissUpdateBanner(version){
+  localStorage.setItem("rlle_update_dismissed",version);
+  document.getElementById("update-banner").style.display="none";
+}
+
+async function countMeIn(){
+  if(localStorage.getItem("rlle_counted")==="1"){document.getElementById("count-me-row").style.display="none";return;}
+  try{
+    const r=await fetch(STATS_HIT_URL);const d=await r.json();
+    if(typeof d.value==="number"){
+      localStorage.setItem("rlle_counted","1");
+      document.getElementById("count-me-row").style.display="none";
+      toast("Thanks for letting DoggoJr know!","ok");
+    }else{toast("Could not reach the counter","err");}
+  }catch(e){toast("Could not reach the counter","err");}
+}
+
+lucide.createIcons();
+regenScripts();
+checkForUpdates();
+document.getElementById("current-version-label").textContent=CURRENT_VERSION;
+
+if(localStorage.getItem("rlle_counted")==="1"){
+  document.getElementById("count-me-row").style.display="none";
+}
+
+pollStatusOnce();
+
+const savedPref=localStorage.getItem("rlle_live_monitoring");
+if(savedPref==="0"){document.getElementById("live-toggle").checked=false;stopMonitoring();}
+else{startMonitoring();}
+</script>
+</body>
+</html>
