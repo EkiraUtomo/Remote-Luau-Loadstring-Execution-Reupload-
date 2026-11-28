@@ -15,7 +15,7 @@ A real-time script bridge between two Roblox players, built to be deployed in mi
   ![Views](https://komarev.com/ghpvc/?username=UwURaww-File2git2load&label=Repository%20Views&color=blue)
 </p>
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/UwURaww/Remote-Luau-Loadstring-Execution-Reupload-)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/EkiraUtomo/Remote-Luau-Loadstring-Execution-Reupload-)
 [![Fork this repo](https://img.shields.io/github/forks/UwURaww/Remote-Luau-Loadstring-Execution?style=for-the-badge&label=Fork&color=6c63ff)](https://github.com/UwURaww/Remote-Luau-Loadstring-Execution/fork)
 [![Star this repo](https://img.shields.io/github/stars/UwURaww/Remote-Luau-Loadstring-Execution?style=for-the-badge&label=Star&color=f0a030)](https://github.com/UwURaww/Remote-Luau-Loadstring-Execution)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey?style=for-the-badge)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
